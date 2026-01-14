@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.5)
 project(rmf_resource_monitor)
 
-if(CMAKE_COMPILER_IS_GNUCXX
-   OR CMAKE_CXX_COMPILER_ID
-      MATCHES
-      "Clang"
+if(
+  CMAKE_COMPILER_IS_GNUCXX
+  OR
+    CMAKE_CXX_COMPILER_ID
+    MATCHES
+    "Clang"
 )
   add_compile_options(
     -Wall
@@ -25,6 +27,7 @@ find_package(CURL REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 
 add_executable(resource_monitor_node src/resource_monitor.cpp)
 
@@ -48,8 +51,28 @@ ament_target_dependencies(
   ament_index_cpp
 )
 
+# Mutex Group Manager Node
+add_executable(mutex_group_manager_node src/mutex_group_manager.cpp)
+
+target_include_directories(mutex_group_manager_node PRIVATE ${CMAKE_SOURCE_DIR}/include)
+
+target_link_libraries(
+  mutex_group_manager_node
+  ${CURL_LIBRARIES}
+  nlohmann_json::nlohmann_json
+  yaml-cpp
+)
+
+ament_target_dependencies(
+  mutex_group_manager_node
+  rclcpp
+  rmf_fleet_msgs
+  builtin_interfaces
+  nlohmann_json
+)
+
 install(
-  TARGETS resource_monitor_node
+  TARGETS resource_monitor_node mutex_group_manager_node
   DESTINATION lib/${PROJECT_NAME}
 )
 

@@ -1,0 +1,29 @@
+# Mutex Group Configuration
+# This file defines the mutex groups managed by the MutexGroupManager node.
+
+# Default settings (used when individual groups don't specify values)
+defaults:
+  timeout_ms: 30000  # 30 seconds
+
+# Mutex groups definition
+mutex_groups:
+  # Elevator waiting areas
+  - group_name: "elevator_A_waiting"
+    timeout_ms: 30000
+
+  - group_name: "elevator_B_waiting"
+    timeout_ms: 30000
+
+  # Narrow corridors
+  - group_name: "narrow_corridor_1F_east"
+    timeout_ms: 60000
+
+  - group_name: "narrow_corridor_2F_west"
+    timeout_ms: 60000
+
+  # Charging stations
+  - group_name: "charging_station_01"
+    timeout_ms: 300000  # 5 minutes
+
+  - group_name: "charging_station_02"
+    timeout_ms: 300000

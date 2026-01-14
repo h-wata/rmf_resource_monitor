@@ -1,6 +1,10 @@
 # rmf_resource_monitor
 
-ROS 2 node for accessing a **Resource Management Server** and using its results for publishing obstacle information for the Open-RMF fleets to use.
+ROS 2 nodes for accessing a **Resource Management Server** and using its results for Open-RMF fleet coordination.
+
+This package provides two nodes:
+- **resource_monitor_node**: Uses server results for publishing obstacle information based on robot position
+- **mutex_group_manager_node**: Manages Open-RMF mutex groups via external server for path/waypoint exclusion control
 
 ## Overview
 
@@ -190,3 +194,130 @@ source install/setup.bash
     "timestamp": 1725962117942
     }'
     ```
+
+## Mutex Group Manager
+
+The `mutex_group_manager_node` provides an alternative to Open-RMF's built-in mutex supervisor by delegating mutex group management to an external server. This enables centralized coordination across multiple RMF systems.
+
+### Overview
+
+Unlike the position-based `resource_monitor_node`, the mutex group manager works with Open-RMF's native mutex group messages (`MutexGroupRequest`). It acts as an intermediary between fleet adapters and an external mutex management server.
+
+### ROS 2 Topics
+
+| Direction | Topic Name | Message Type | Description |
+|-----------|------------|--------------|-------------|
+| Subscribe | `/mutex_group_request` | `rmf_fleet_msgs/MutexGroupRequest` | Lock/Release requests from fleet adapters |
+| Subscribe | `/mutex_group_manual_release` | `rmf_fleet_msgs/MutexGroupManualRelease` | Manual release requests from operators |
+| Publish | `/mutex_group_states` | `rmf_fleet_msgs/MutexGroupStates` | Current state of all mutex groups |
+
+### Server API Endpoints
+
+The node communicates with the external server using the following endpoints:
+
+#### POST `/api/mutex/lock`
+
+Request JSON:
+```json
+{
+  "api": "MutexLock",
+  "bldg_id": "building_001",
+  "group": "elevator_A_waiting",
+  "claimant": 12345,
+  "claim_time": {"sec": 1705234567, "nanosec": 123456789},
+  "timestamp": 1705234567890
+}
+```
+
+Response JSON:
+```json
+{
+  "result": 1,
+  "group": "elevator_A_waiting",
+  "claimant": 12345
+}
+```
+
+Result codes:
+- `1`: Lock granted
+- `2`: Lock denied (already occupied by another claimant)
+- `3`: Invalid group name
+- `-1`: Server error
+
+#### POST `/api/mutex/release`
+
+Request JSON:
+```json
+{
+  "api": "MutexRelease",
+  "bldg_id": "building_001",
+  "group": "elevator_A_waiting",
+  "claimant": 12345,
+  "timestamp": 1705234567890
+}
+```
+
+Response JSON:
+```json
+{
+  "result": 1,
+  "group": "elevator_A_waiting"
+}
+```
+
+### Configuration
+
+#### Parameter File
+
+See [sample_mutex_params.yaml](config/sample_mutex_params.yaml) for an example.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `node_id` | `"mutex_manager"` | Node identifier for logging |
+| `building_id` | `""` | Building ID sent to server |
+| `server_url` | `"http://127.0.0.1:5000"` | Mutex management server URL |
+| `mutex_config_file` | `""` | Path to mutex group definition YAML |
+| `heartbeat_timeout_ms` | `10000` | Timeout for heartbeat (ms) |
+| `state_publish_rate_hz` | `1` | Rate for publishing mutex states |
+| `heartbeat_check_interval_sec` | `5` | Interval for checking timeouts |
+| `block_on_failure` | `false` | Deny locks when server is unavailable |
+
+#### Mutex Group Definition File
+
+See [sample_mutex_group_list.yaml](config/sample_mutex_group_list.yaml) for an example.
+
+```yaml
+defaults:
+  timeout_ms: 30000
+
+mutex_groups:
+  - group_name: "elevator_A_waiting"
+    timeout_ms: 30000
+  - group_name: "narrow_corridor_1F"
+    timeout_ms: 60000
+```
+
+### Running the Mutex Group Manager
+
+```bash
+ros2 launch rmf_resource_monitor mutex_group_manager.launch.py \
+  param_file:=/path/to/mutex_params.yaml
+```
+
+### Testing
+
+```bash
+# Check topics
+ros2 topic list | grep mutex
+
+# Monitor mutex states
+ros2 topic echo /mutex_group_states
+
+# Send a lock request
+ros2 topic pub --once /mutex_group_request rmf_fleet_msgs/msg/MutexGroupRequest \
+  "{group: 'elevator_A_waiting', claimant: 12345, claim_time: {sec: 0, nanosec: 0}, mode: 1}"
+
+# Send a release request (mode: 0)
+ros2 topic pub --once /mutex_group_request rmf_fleet_msgs/msg/MutexGroupRequest \
+  "{group: 'elevator_A_waiting', claimant: 12345, claim_time: {sec: 0, nanosec: 0}, mode: 0}"
+```

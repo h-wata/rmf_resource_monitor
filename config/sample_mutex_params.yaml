@@ -1,0 +1,23 @@
+# ROS parameters for MutexGroupManager node
+
+mutex_group_manager:
+  ros__parameters:
+    # Node identification
+    node_id: "mutex_manager_01"
+    building_id: "office_building_A"
+
+    # Server configuration
+    server_url: "http://127.0.0.1:5000"
+
+    # Mutex group configuration file path (absolute path required)
+    mutex_config_file: ""
+
+    # Timing settings
+    heartbeat_timeout_ms: 10000      # Timeout if no heartbeat received for 10 seconds
+    state_publish_rate_hz: 1         # Publish mutex states at 1 Hz
+    heartbeat_check_interval_sec: 5  # Check for timeouts every 5 seconds
+
+    # Failure behavior
+    # If true, lock requests are denied when server communication fails
+    # If false, locks are granted optimistically when server is unavailable
+    block_on_failure: false
