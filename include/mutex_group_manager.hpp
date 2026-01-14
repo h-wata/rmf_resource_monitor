@@ -29,6 +29,7 @@
 #include <rmf_fleet_msgs/msg/mutex_group_manual_release.hpp>
 #include <rmf_fleet_msgs/msg/mutex_group_request.hpp>
 #include <rmf_fleet_msgs/msg/mutex_group_states.hpp>
+#include <rmf_traffic_msgs/msg/participants.hpp>
 #include <string>
 #include <unordered_map>
 
@@ -65,9 +66,14 @@ private:
   std::unordered_map<std::string, MutexGroupState> mutex_states_;
   std::mutex state_mutex_;
 
+  // Participant ID to robot name mapping
+  std::unordered_map<uint64_t, std::string> participant_names_;
+  std::mutex participant_mutex_;
+
   // ROS2 subscriptions
   rclcpp::Subscription<rmf_fleet_msgs::msg::MutexGroupRequest>::SharedPtr request_subscription_;
   rclcpp::Subscription<rmf_fleet_msgs::msg::MutexGroupManualRelease>::SharedPtr manual_release_subscription_;
+  rclcpp::Subscription<rmf_traffic_msgs::msg::Participants>::SharedPtr participants_subscription_;
 
   // ROS2 publishers
   rclcpp::Publisher<rmf_fleet_msgs::msg::MutexGroupStates>::SharedPtr states_publisher_;
@@ -79,6 +85,7 @@ private:
   // Callbacks
   void mutexGroupRequestCallback(rmf_fleet_msgs::msg::MutexGroupRequest::SharedPtr msg);
   void manualReleaseCallback(rmf_fleet_msgs::msg::MutexGroupManualRelease::SharedPtr msg);
+  void participantsCallback(rmf_traffic_msgs::msg::Participants::SharedPtr msg);
   void statePublishTimerCallback();
   void heartbeatCheckTimerCallback();
 
@@ -97,6 +104,7 @@ private:
   void loadMutexGroupsFromYaml(const std::string & yaml_file);
   void publishMutexGroupStates();
   auto getUnixTimestampMs() -> int64_t;
+  auto getRobotName(uint64_t claimant) -> std::string;
 };
 
 #endif  // MUTEX_GROUP_MANAGER_HPP

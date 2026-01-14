@@ -67,6 +67,11 @@ MutexGroupManager::MutexGroupManager() : Node("mutex_group_manager")
     "/mutex_group_manual_release", 10,
     [this](rmf_fleet_msgs::msg::MutexGroupManualRelease::SharedPtr msg) { manualReleaseCallback(msg); });
 
+  // Subscribe to participants for robot name resolution
+  participants_subscription_ = this->create_subscription<rmf_traffic_msgs::msg::Participants>(
+    "/rmf_traffic/participants", rclcpp::QoS(10).transient_local(),
+    [this](rmf_traffic_msgs::msg::Participants::SharedPtr msg) { participantsCallback(msg); });
+
   // Publisher for mutex group states
   states_publisher_ = this->create_publisher<rmf_fleet_msgs::msg::MutexGroupStates>(
     "/mutex_group_states", rclcpp::QoS(10).transient_local());
@@ -122,6 +127,30 @@ void MutexGroupManager::manualReleaseCallback(const rmf_fleet_msgs::msg::MutexGr
   for (const auto & [group, claimant] : groups_to_release) {
     processReleaseRequest(group, claimant);
   }
+}
+
+void MutexGroupManager::participantsCallback(const rmf_traffic_msgs::msg::Participants::SharedPtr msg)
+{
+  std::lock_guard<std::mutex> lock(participant_mutex_);
+  participant_names_.clear();
+  for (const auto & participant : msg->participants) {
+    participant_names_[participant.id] = participant.description.name;
+    RCLCPP_DEBUG(
+      this->get_logger(), "Participant mapping: id=%lu -> name=%s", participant.id,
+      participant.description.name.c_str());
+  }
+  RCLCPP_INFO(this->get_logger(), "Updated participant mappings: %zu entries", participant_names_.size());
+}
+
+auto MutexGroupManager::getRobotName(uint64_t claimant) -> std::string
+{
+  std::lock_guard<std::mutex> lock(participant_mutex_);
+  auto it = participant_names_.find(claimant);
+  if (it != participant_names_.end()) {
+    return it->second;
+  }
+  // Fallback to string representation of claimant ID
+  return std::to_string(claimant);
 }
 
 auto MutexGroupManager::processLockRequest(
@@ -348,7 +377,7 @@ auto MutexGroupManager::createLockJson(
   json_obj["api"] = "Registration";
   json_obj["bldg_id"] = building_id_;
   json_obj["resource_id"] = group;
-  json_obj["robot_id"] = std::to_string(claimant);
+  json_obj["robot_id"] = getRobotName(claimant);
   json_obj["timeout"] = 0;
   json_obj["request_id"] = "";
   json_obj["timestamp"] = timestamp;
@@ -362,7 +391,7 @@ auto MutexGroupManager::createReleaseJson(const std::string & group, uint64_t cl
   json_obj["api"] = "Release";
   json_obj["bldg_id"] = building_id_;
   json_obj["resource_id"] = group;
-  json_obj["robot_id"] = std::to_string(claimant);
+  json_obj["robot_id"] = getRobotName(claimant);
   json_obj["request_id"] = "";
   json_obj["timestamp"] = timestamp;
   return json_obj.dump();

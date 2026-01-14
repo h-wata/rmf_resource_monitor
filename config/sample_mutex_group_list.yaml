@@ -7,23 +7,6 @@ defaults:
 
 # Mutex groups definition
 mutex_groups:
-  # Elevator waiting areas
-  - group_name: "elevator_A_waiting"
+  # Test group
+  - group_name: "test"
     timeout_ms: 30000
-
-  - group_name: "elevator_B_waiting"
-    timeout_ms: 30000
-
-  # Narrow corridors
-  - group_name: "narrow_corridor_1F_east"
-    timeout_ms: 60000
-
-  - group_name: "narrow_corridor_2F_west"
-    timeout_ms: 60000
-
-  # Charging stations
-  - group_name: "charging_station_01"
-    timeout_ms: 300000  # 5 minutes
-
-  - group_name: "charging_station_02"
-    timeout_ms: 300000

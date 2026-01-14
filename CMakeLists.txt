@@ -28,6 +28,7 @@ find_package(nlohmann_json REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(builtin_interfaces REQUIRED)
+find_package(rmf_traffic_msgs REQUIRED)
 
 add_executable(resource_monitor_node src/resource_monitor.cpp)
 
@@ -67,6 +68,7 @@ ament_target_dependencies(
   mutex_group_manager_node
   rclcpp
   rmf_fleet_msgs
+  rmf_traffic_msgs
   builtin_interfaces
   nlohmann_json
 )
